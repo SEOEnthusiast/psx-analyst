@@ -1,0 +1,50 @@
+name: Weekly PSX Scan
+
+on:
+  schedule:
+    # Har Monday 04:00 UTC = 09:00 AM Pakistan Time
+    - cron: '0 4 * * 1'
+  # Manual run ke liye button - jab chaaho chala sako
+  workflow_dispatch:
+    inputs:
+      ticker:
+        description: 'Single stock check (e.g. OGDC) - khaali chhoro to Top 20 chalega'
+        required: false
+        default: ''
+
+jobs:
+  run-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code uthao
+        uses: actions/checkout@v4
+
+      - name: Python setup karo
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Libraries install karo
+        run: pip install -r requirements.txt
+
+      - name: Scan chalao
+        run: |
+          if [ -z "${{ github.event.inputs.ticker }}" ]; then
+            python psx_analyst.py
+          else
+            python psx_analyst.py ${{ github.event.inputs.ticker }}
+          fi
+
+      - name: Result ko save karo
+        uses: actions/upload-artifact@v4
+        with:
+          name: PSX-Weekly-Score
+          path: PSX_Weekly_Score.csv
+
+      - name: CSV ko wapis repo me save karo
+        run: |
+          git config --global user.name "PSX Bot"
+          git config --global user.email "bot@psx.com"
+          git add PSX_Weekly_Score.csv || true
+          git commit -m "Weekly PSX Score - $(date)" || echo "No changes"
+          git push || echo "Push failed"
